@@ -19,6 +19,8 @@ create table if not exists public.invoices (
 );
 create index if not exists invoices_month_idx on public.invoices(month, pos);
 
+grant select, insert, update, delete on public.months, public.invoices to authenticated;
+
 alter table public.months enable row level security;
 alter table public.invoices enable row level security;
 create policy "team all months" on public.months for all to authenticated using (true) with check (true);

@@ -367,7 +367,7 @@ $('#mRestore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
   for(const m of j.months){for(const r of m.rows||[])for(let i=0;i<(r.pages||[]).length;i++){const p=r.pages[i];if(p.d&&store.mode!=='local'){r.pages[i]=await store.putImage(await (await fetch(p.d)).blob(),m.key)}else if(p.id&&!p.d&&store.mode==='local'){}}await store.save(m.key,m);if(!S.months.includes(m.key))S.months.push(m.key)}await loadMonth(S.key);toast('تمت الاستعادة')}catch(er){toast('ملف غير صالح')}};
 
 /* ---------- sync between devices (Supabase) ---------- */
-const SUPA_DEFAULT={url:'',key:''};
+const SUPA_DEFAULT={url:'https://ecfgxaukvpkgxnxvrlgu.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVjZmd4YXVrdnBrZ3hueHZybGd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMzA0MzQsImV4cCI6MjExMjgwNjQzNH0.AgQt0nnRuwqfuMlhgc7DdIGR4FKAOvvdcrclBQIIOZg'};
 const syncAllowed=!(window.claude&&window.claude.use);
 let sb=null,sbUser=null,lastLocalSave=0,remoteTimer=null,snap={};
 function supaCfg(){try{const j=JSON.parse(localStorage.getItem('supaCfg')||'null');if(j&&j.url&&j.key)return j}catch(e){}return SUPA_DEFAULT.url?SUPA_DEFAULT:null}

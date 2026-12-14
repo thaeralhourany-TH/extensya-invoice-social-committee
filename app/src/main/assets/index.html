@@ -160,7 +160,7 @@ button{cursor:pointer}
   <label class="fld"><span>عنوان الشيت</span><input id="mTitle"></label>
   <label class="opt"><input type="checkbox" id="xImgs">تضمين صور الفواتير في ملف Excel (ورقة ثانية)</label>
   <div class="acts"><button class="btn" id="mBackup">نسخة احتياطية كاملة</button><label class="btn" style="display:flex;align-items:center;justify-content:center">استعادة نسخة<input type="file" id="mRestore" accept=".json,application/json" hidden></label></div>
-  <div id="syncBox" hidden style="border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px"><b>الربط بين الأجهزة</b><p id="syncTxt" style="margin:4px 0 8px;color:var(--mute);font-size:14px"></p><div class="acts" style="margin:0"><button class="btn pri" id="syncBtn"></button></div></div>
+  <div id="syncBox" hidden style="border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px"><b>الربط بين الأجهزة</b><p id="syncTxt" style="margin:4px 0 8px;color:var(--mute);font-size:14px"></p><div class="acts" style="margin:0"><button class="btn pri" id="syncBtn"></button></div><div class="acts" id="pushLocalRow" hidden><button class="btn" id="pushLocal">رفع فواتير هذا الجهاز للسيرفر</button></div></div>
   <div class="acts"><button class="btn del" id="mClear">حذف كل فواتير هذا الشهر</button></div>
   <div class="acts"><button class="btn pri" data-close>تم</button></div>
 </div></div>
@@ -399,8 +399,18 @@ function openLogin(){const c=supaCfg();$('#lgCfg').hidden=!!SUPA_DEFAULT.url;if(
 $('#lgGo').onclick=async()=>{const btn=$('#lgGo');btn.disabled=true;btn.textContent='جارِ الدخول…';try{const cfg=SUPA_DEFAULT.url?SUPA_DEFAULT:{url:$('#lgUrl').value.trim(),key:$('#lgKey').value.trim()};if(!/^https:\/\//.test(cfg.url)||cfg.key.length<20)throw new Error('تأكد من Project URL و anon key');
     await sbInit(cfg);const{data,error}=await sb.auth.signInWithPassword({email:$('#lgEmail').value.trim(),password:$('#lgPass').value});if(error)throw new Error(error.message==='Invalid login credentials'?'البريد أو كلمة المرور غير صحيحة':error.message);
     try{localStorage.setItem('supaCfg',JSON.stringify(cfg))}catch(e){}sbUser=data.user.email;close('#ovLogin');$('#lgPass').value='';await useSupa();toast('تم الربط ✓')}catch(e){toast(e.message||'تعذّر الدخول',5000)}finally{btn.disabled=false;btn.textContent='دخول'}};
-function renderSync(){const b=$('#syncBox');if(!syncAllowed){b.hidden=true;return}b.hidden=false;if(store===supa){$('#syncTxt').textContent='مربوط بحساب '+(sbUser||'')+'. الموبايل والكمبيوتر يشوفوا نفس الفواتير.';$('#syncBtn').textContent='تسجيل خروج'}else{$('#syncTxt').textContent='غير مربوط — الفواتير محفوظة على هذا الجهاز فقط.';$('#syncBtn').textContent='ربط الأجهزة'}}
+function renderSync(){const b=$('#syncBox');if(!syncAllowed){b.hidden=true;return}b.hidden=false;$('#pushLocalRow').hidden=store!==supa;if(store===supa){$('#syncTxt').textContent='مربوط بحساب '+(sbUser||'')+'. الموبايل والكمبيوتر يشوفوا نفس الفواتير.';$('#syncBtn').textContent='تسجيل خروج'}else{$('#syncTxt').textContent='غير مربوط — الفواتير محفوظة على هذا الجهاز فقط.';$('#syncBtn').textContent='ربط الأجهزة'}}
 $('#syncBtn').onclick=async()=>{if(store===supa){if(!await ask('تسجيل خروج؟','الفواتير تضل محفوظة بالحساب المشترك.',[['خروج',1,'del'],['إلغاء',0]]))return;try{await sb.auth.signOut()}catch(e){}if(chan){sb.removeChannel(chan);chan=null}store=local;sbUser=null;S.months=await local.list();if(!S.months.length)S.months=[todayKey()];await loadMonth(S.months.includes(todayKey())?todayKey():S.months.slice().sort().pop());setStatus();close('#ovMore')}else{close('#ovMore');openLogin()}};
+
+async function pushLocalToServer(){let ks=[];try{ks=await local.list()}catch(e){}let total=0;const per=[];for(const k of ks){const d=await local.load(k);if(d&&d.rows.length){per.push(d);total+=d.rows.length}}
+  if(!total){toast('ما في فواتير محفوظة على هذا الجهاز',4000);return}
+  if(!await ask(`رفع ${total} فاتورة من هذا الجهاز؟`,'بتنضاف للسيرفر، واللي موجود عليه ما بينحذف. الفاتورة اللي رفعتها قبل ما بتتكرر.',[['رفع',1,'pri'],['إلغاء',0]]))return;
+  close('#ovMore');toast('جارِ الرفع… لا تسكّر التطبيق',600000);let done=0;
+  try{for(const d of per){const k=d.key;const srv=await supa.load(k)||{key:k,title:d.title,opening:d.opening,rows:[]};const have=new Set(srv.rows.map(r=>r.id));
+      for(const r of d.rows){if(have.has(r.id)){done++;continue}r.pages=await Promise.all((r.pages||[]).map(async p=>p.d?await supa.putImage(await (await fetch(p.d)).blob(),k):p));srv.rows.push(r);done++;toast(`جارِ الرفع… ${done} / ${total}`,600000)}
+      if(srv.opening===0&&d.opening)srv.opening=d.opening;await supa.save(k,srv);if(!S.months.includes(k))S.months.push(k)}
+    await loadMonth(S.key);toast(`تم رفع ${total} فاتورة للسيرفر ✓`,5000)}catch(e){console.error(e);toast('تعذّر الرفع: '+(e.message||''),6000)}}
+$('#pushLocal').onclick=pushLocalToServer;
 
 /* ---------- start ---------- */
 $('#logoImg').src=LOGO;

@@ -12,7 +12,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - run: chmod +x gradlew && ./gradlew :app:assembleRelease --no-daemon
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build APK (with retries)
+        run: |
+          chmod +x gradlew
+          for i in 1 2 3 4; do ./gradlew :app:assembleRelease --no-daemon && exit 0; echo "retry $i"; sleep $((i*45)); done
+          exit 1
       - run: cp app/build/outputs/apk/release/app-release.apk Extensya-Invoice-Social-Committee.apk
       - uses: actions/upload-artifact@v4
         with: { name: invoices-app, path: Extensya-Invoice-Social-Committee.apk }

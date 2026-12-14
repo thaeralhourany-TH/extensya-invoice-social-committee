@@ -281,6 +281,8 @@ async function takeFiles(files,asOne){if(!files.length)return;toast('جارِ ت
   persist(true);render();toast(`أُضيفت ${groups.length} فواتير بالأرقام ${start}–${start+groups.length-1}. اضغط على كل واحدة لإكمال بياناتها.`,5000)}
 $('#camIn').onchange=e=>{takeFiles([...e.target.files]);e.target.value=''};
 $('#fileIn').onchange=e=>{takeFiles([...e.target.files]);e.target.value=''};
+document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+document.addEventListener('drop',e=>{const fs=[...(e.dataTransfer&&e.dataTransfer.files||[])];if(!fs.length)return;e.preventDefault();if(document.querySelector('#ovEdit.on'))return;fs.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));takeFiles(fs)});
 
 /* ---------- month ---------- */
 async function loadMonth(k){S.key=k;let d=null;try{d=await store.load(k)}catch(e){console.error(e)}if(!d){d=blank(k,await prevClosing(k));}S.data=d;renderMonths();render()}

@@ -1,0 +1,62 @@
+name: Build app (Android + Windows + Web)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: chmod +x gradlew && ./gradlew :app:assembleRelease --no-daemon
+      - run: cp app/build/outputs/apk/release/app-release.apk Extensya-Invoice-Social-Committee.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: invoices-app, path: Extensya-Invoice-Social-Committee.apk }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Extensya Invoice Social Committee v${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: Extensya-Invoice-Social-Committee.apk
+          make_latest: false
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Copy web app
+        shell: bash
+        run: mkdir -p desktop/app && cp -r app/src/main/assets/* desktop/app/
+      - name: Build installer
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: invoices-windows
+          path: |
+            desktop/dist/*.exe
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          files: |
+            desktop/dist/Extensya-Invoice-Social-Committee-Setup.exe
+            desktop/dist/Extensya-Invoice-Social-Committee-Portable.exe
+          make_latest: false
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish web version to gh-pages
+        run: |
+          mkdir -p /tmp/site && cp -r app/src/main/assets/* /tmp/site/ && touch /tmp/site/.nojekyll
+          cd /tmp/site && git init -q -b gh-pages && git add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Web version ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
